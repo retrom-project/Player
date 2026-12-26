@@ -16,6 +16,7 @@
  */
 #include "game_message_terms.h"
 #include "player.h"
+#include "retrom_text_hook.h"
 #include "utils.h"
 #include "algo.h"
 #include "game_actor.h"
@@ -25,15 +26,22 @@
 #include <lcf/reader_util.h>
 #include "feature.h"
 
+namespace {
+	std::string DisplayBattlerName(const Game_Battler& battler) {
+		return RetromTextHook::TranslateDisplayName(battler.GetName());
+	}
+} // namespace
+
 namespace ActorMessage {
 
 std::string GetLevelUpMessage(const Game_Actor& actor, int new_level) {
+	const std::string actor_name = DisplayBattlerName(actor);
 	std::stringstream ss;
 	if (Player::IsRPG2k3E()) {
 		if (Player::IsPatchManiac() && !lcf::Data::terms.maniac_level_up_a.empty()) {
 			ss << lcf::Data::terms.maniac_level_up_a << " ";
 		}
-		ss << actor.GetName();
+		ss << actor_name;
 		ss << " " << lcf::Data::terms.level_up << " ";
 		ss << " " << lcf::Data::terms.level;
 
@@ -50,7 +58,7 @@ std::string GetLevelUpMessage(const Game_Actor& actor, int new_level) {
 		return Utils::ReplacePlaceholders(
 			lcf::Data::terms.level_up,
 			Utils::MakeArray('S', 'V', 'U'),
-			Utils::MakeSvArray(actor.GetName(), ss.str(), lcf::Data::terms.level)
+			Utils::MakeSvArray(actor_name, ss.str(), lcf::Data::terms.level)
 		);
 	} else {
 		std::string particle, space = "";
@@ -60,7 +68,7 @@ std::string GetLevelUpMessage(const Game_Actor& actor, int new_level) {
 		} else {
 			particle = " ";
 		}
-		ss << actor.GetName();
+		ss << actor_name;
 		ss << particle << lcf::Data::terms.level << " ";
 		ss << new_level << space << lcf::Data::terms.level_up;
 		return ss.str();
@@ -69,10 +77,11 @@ std::string GetLevelUpMessage(const Game_Actor& actor, int new_level) {
 
 std::string GetLearningMessage(const Game_Actor& actor, const lcf::rpg::Skill& skill) {
 	if (Player::IsRPG2kE()) {
+		const std::string actor_name = DisplayBattlerName(actor);
 		return Utils::ReplacePlaceholders(
 			lcf::Data::terms.skill_learned,
 			Utils::MakeArray('S', 'O'),
-			Utils::MakeSvArray(actor.GetName(), skill.name)
+			Utils::MakeSvArray(actor_name, skill.name)
 		);
 	}
 	std::stringstream ss;
@@ -102,25 +111,29 @@ static std::string GetStateMessage(std::string_view target_name, std::string_vie
 }
 
 std::string GetStateInflictMessage(const Game_Battler& target, const lcf::rpg::State& state) {
+	const std::string target_name = DisplayBattlerName(target);
 	if (target.GetType() == Game_Battler::Type_Ally) {
-		return GetStateMessage(target.GetName(), state.message_actor);
+		return GetStateMessage(target_name, state.message_actor);
 	}
 	if (target.GetType() == Game_Battler::Type_Enemy) {
-		return GetStateMessage(target.GetName(), state.message_enemy);
+		return GetStateMessage(target_name, state.message_enemy);
 	}
 	return "";
 }
 
 std::string GetStateRecoveryMessage(const Game_Battler& target, const lcf::rpg::State& state) {
-	return GetStateMessage(target.GetName(), state.message_recovery);
+	const std::string target_name = DisplayBattlerName(target);
+	return GetStateMessage(target_name, state.message_recovery);
 }
 
 std::string GetStateAffectedMessage(const Game_Battler& target, const lcf::rpg::State& state) {
-	return GetStateMessage(target.GetName(), state.message_affected);
+	const std::string target_name = DisplayBattlerName(target);
+	return GetStateMessage(target_name, state.message_affected);
 }
 
 std::string GetStateAlreadyMessage(const Game_Battler& target, const lcf::rpg::State& state) {
-	return GetStateMessage(target.GetName(), state.message_already);
+	const std::string target_name = DisplayBattlerName(target);
+	return GetStateMessage(target_name, state.message_already);
 }
 
 std::string GetDeathMessage(const Game_Battler& target) {
@@ -145,7 +158,9 @@ static std::string GetActionFailureMessage(std::string_view source, std::string_
 }
 
 std::string GetPhysicalFailureMessage(const Game_Battler& source, const Game_Battler& target) {
-	return GetActionFailureMessage(source.GetName(), target.GetName(), lcf::Data::terms.dodge);
+	const std::string source_name = DisplayBattlerName(source);
+	const std::string target_name = DisplayBattlerName(target);
+	return GetActionFailureMessage(source_name, target_name, lcf::Data::terms.dodge);
 }
 
 std::string GetSkillFailureMessage(const Game_Battler& source, const Game_Battler& target, const lcf::rpg::Skill& skill) {
@@ -166,11 +181,13 @@ std::string GetSkillFailureMessage(const Game_Battler& source, const Game_Battle
 		default:
 			break;
 	}
-	return GetActionFailureMessage(source.GetName(), target.GetName(), msg);
+	const std::string source_name = DisplayBattlerName(source);
+	const std::string target_name = DisplayBattlerName(target);
+	return GetActionFailureMessage(source_name, target_name, msg);
 }
 
 std::string GetUndamagedMessage(const Game_Battler& target) {
-	std::string_view name = target.GetName();
+	const std::string name = DisplayBattlerName(target);
 	std::string_view message = (target.GetType() == Game_Battler::Type_Ally)
 		? std::string_view(lcf::Data::terms.actor_undamaged)
 		: std::string_view(lcf::Data::terms.enemy_undamaged);
@@ -183,7 +200,7 @@ std::string GetUndamagedMessage(const Game_Battler& target) {
 		);
 	}
 	else {
-		return ToString(name) + ToString(message);
+		return name + ToString(message);
 	}
 }
 
@@ -193,10 +210,12 @@ std::string GetCriticalHitMessage(const Game_Battler& source, const Game_Battler
 		: std::string_view(lcf::Data::terms.enemy_critical);
 
 	if (Feature::HasPlaceholders()) {
+		const std::string source_name = DisplayBattlerName(source);
+		const std::string target_name = DisplayBattlerName(target);
 		return Utils::ReplacePlaceholders(
 			message,
 			Utils::MakeArray('S', 'O'),
-			Utils::MakeSvArray(source.GetName(), target.GetName())
+			Utils::MakeSvArray(source_name, target_name)
 		);
 	}
 	else {
@@ -205,17 +224,18 @@ std::string GetCriticalHitMessage(const Game_Battler& source, const Game_Battler
 }
 
 static std::string GetHpSpRecoveredMessage(const Game_Battler& target, int value, std::string_view points) {
+	const std::string target_name = DisplayBattlerName(target);
 	if (Feature::HasPlaceholders()) {
 		return Utils::ReplacePlaceholders(
 			lcf::Data::terms.hp_recovery,
 			Utils::MakeArray('S', 'V', 'U'),
-			Utils::MakeSvArray(target.GetName(), std::to_string(value), points)
+			Utils::MakeSvArray(target_name, std::to_string(value), points)
 		);
 	}
 	std::stringstream ss;
 	std::string particle, particle2, space = "";
 
-	ss << target.GetName();
+	ss << target_name;
 	if (Player::IsCP932()) {
 		particle = "の";
 		particle2 = "が ";
@@ -242,18 +262,20 @@ std::string GetParameterAbsorbedMessage(const Game_Battler& source, const Game_B
 	std::string_view message = target_is_ally
 		? std::string_view(lcf::Data::terms.actor_hp_absorbed)
 		: std::string_view(lcf::Data::terms.enemy_hp_absorbed);
+	const std::string target_name = DisplayBattlerName(target);
 
 	if (Feature::HasPlaceholders()) {
+		const std::string source_name = DisplayBattlerName(source);
 		return Utils::ReplacePlaceholders(
 			message,
 			Utils::MakeArray('S', 'O', 'V', 'U'),
-			Utils::MakeSvArray(source.GetName(), target.GetName(), std::to_string(value), points)
+			Utils::MakeSvArray(source_name, target_name, std::to_string(value), points)
 		);
 	}
 	std::stringstream ss;
 	std::string particle, particle2, space = "";
 
-	ss << target.GetName();
+	ss << target_name;
 
 	if (Player::IsCP932()) {
 		particle = (target_is_ally ? "は" : "の");
@@ -297,17 +319,18 @@ std::string GetDamagedMessage(const Game_Battler& target, int value) {
 	std::string_view message = target_is_ally
 		? std::string_view(lcf::Data::terms.actor_damaged)
 		: std::string_view(lcf::Data::terms.enemy_damaged);
+	const std::string target_name = DisplayBattlerName(target);
 
 	if (Feature::HasPlaceholders()) {
 		return Utils::ReplacePlaceholders(
 			message,
 			Utils::MakeArray('S', 'V', 'U'),
-			Utils::MakeSvArray(target.GetName(), std::to_string(value), lcf::Data::terms.health_points)
+			Utils::MakeSvArray(target_name, std::to_string(value), lcf::Data::terms.health_points)
 		);
 	}
 	std::stringstream ss;
 	std::string particle, space = "";
-	ss << target.GetName();
+	ss << target_name;
 
 	if (Player::IsCP932()) {
 		particle = (target_is_ally ? "は " : "に ");
@@ -329,18 +352,18 @@ std::string GetParameterChangeMessage(const Game_Battler& target, int value, std
 	std::string_view message = is_positive
 		? std::string_view(lcf::Data::terms.parameter_increase)
 	   	: std::string_view(lcf::Data::terms.parameter_decrease);
-
+	const std::string target_name = DisplayBattlerName(target);
 
 	if (Feature::HasPlaceholders()) {
 		return Utils::ReplacePlaceholders(
 			message,
 			Utils::MakeArray('S', 'V', 'U'),
-			Utils::MakeSvArray(target.GetName(), std::to_string(value), points)
+			Utils::MakeSvArray(target_name, std::to_string(value), points)
 		);
 	}
 	std::stringstream ss;
 	std::string particle, particle2, space = "";
-	ss << target.GetName();
+	ss << target_name;
 
 	if (Player::IsCP932()) {
 		particle = "の";
@@ -386,16 +409,17 @@ std::string GetAttributeShiftMessage(const Game_Battler& target, int value, cons
 		? std::string_view(lcf::Data::terms.resistance_increase)
 		: std::string_view(lcf::Data::terms.resistance_decrease);
 	std::stringstream ss;
+	const std::string target_name = DisplayBattlerName(target);
 
 	if (Feature::HasPlaceholders()) {
 		return Utils::ReplacePlaceholders(
 			message,
 			Utils::MakeArray('S', 'O'),
-			Utils::MakeSvArray(target.GetName(), attribute.name)
+			Utils::MakeSvArray(target_name, attribute.name)
 		);
 	}
 	std::string particle, space = "";
-	ss << target.GetName();
+	ss << target_name;
 
 	if (Player::IsCP932()) {
 		particle = "は";
@@ -411,14 +435,15 @@ std::string GetAttributeShiftMessage(const Game_Battler& target, int value, cons
 }
 
 static std::string GetBasicStartMessage2k(const Game_Battler& source, std::string_view term) {
+	const std::string source_name = DisplayBattlerName(source);
 	if (Feature::HasPlaceholders()) {
 		return Utils::ReplacePlaceholders(
 			term,
 			Utils::MakeArray('S'),
-			Utils::MakeSvArray(source.GetName())
+			Utils::MakeSvArray(source_name)
 		);
 	}
-	return ToString(source.GetName()) + ToString(term);
+	return source_name + ToString(term);
 }
 
 std::string GetNormalAttackStartMessage2k(const Game_Battler& source) {
@@ -446,32 +471,34 @@ std::string GetEscapeStartMessage2k(const Game_Battler& source) {
 }
 
 std::string GetTransformStartMessage(const Game_Battler& source, const lcf::rpg::Enemy& new_enemy) {
+	const std::string source_name = DisplayBattlerName(source);
 	if (Feature::HasPlaceholders()) {
 		return Utils::ReplacePlaceholders(
 			lcf::Data::terms.enemy_transform,
 			Utils::MakeArray('S', 'O'),
-			Utils::MakeSvArray(source.GetName(), new_enemy.name)
+			Utils::MakeSvArray(source_name, new_enemy.name)
 		);
 	}
-	return ToString(source.GetName()) + ToString(lcf::Data::terms.enemy_transform);
+	return source_name + ToString(lcf::Data::terms.enemy_transform);
 }
 
 static std::string GetSkillStartMessageGeneric(const Game_Battler& source, const Game_Battler* target, const lcf::rpg::Skill& skill, std::string_view usage, bool second_message = false) {
-	std::string_view target_name = "???";
+	const std::string source_name = DisplayBattlerName(source);
+	std::string target_name = "???";
 	if (target && Algo::IsNormalOrSubskill(skill) && Algo::SkillTargetsOne(skill)) {
-		target_name = target->GetName();
+		target_name = DisplayBattlerName(*target);
 	}
 	if (Feature::HasPlaceholders()) {
 		return Utils::ReplacePlaceholders(
 				usage,
 				Utils::MakeArray('S', 'O', 'U'),
-				Utils::MakeSvArray(source.GetName(), target_name, skill.name)
+				Utils::MakeSvArray(source_name, target_name, skill.name)
 				);
 	}
 	if (second_message) {
 		return ToString(usage);
 	} else {
-		return ToString(source.GetName()) + ToString(usage);
+		return source_name + ToString(usage);
 	}
 }
 
@@ -484,11 +511,12 @@ std::string GetSkillSecondStartMessage2k(const Game_Battler& source, const Game_
 }
 
 std::string GetItemStartMessage2k(const Game_Battler& source, const lcf::rpg::Item& item) {
+	const std::string source_name = DisplayBattlerName(source);
 	if (item.easyrpg_using_message != lcf::rpg::Item::kDefaultMessage) {
 		return Utils::ReplacePlaceholders(
 			item.easyrpg_using_message,
 			Utils::MakeArray('S', 'O'),
-			Utils::MakeSvArray(source.GetName(), item.name)
+			Utils::MakeSvArray(source_name, item.name)
 		);
 	}
 
@@ -496,7 +524,7 @@ std::string GetItemStartMessage2k(const Game_Battler& source, const lcf::rpg::It
 		return Utils::ReplacePlaceholders(
 			lcf::Data::terms.use_item,
 			Utils::MakeArray('S', 'O'),
-			Utils::MakeSvArray(source.GetName(), item.name)
+			Utils::MakeSvArray(source_name, item.name)
 		);
 	}
 	std::string particle;
@@ -504,24 +532,26 @@ std::string GetItemStartMessage2k(const Game_Battler& source, const lcf::rpg::It
 		particle = "は";
 	else
 		particle = " ";
-	return ToString(source.GetName()) + particle + ToString(item.name) + ToString(lcf::Data::terms.use_item);
+	return source_name + particle + ToString(item.name) + ToString(lcf::Data::terms.use_item);
 }
 
 std::string GetDoubleAttackStartMessage2k3(const Game_Battler& source) {
 	if (lcf::Data::terms.easyrpg_battle2k3_double_attack == lcf::Data::terms.kDefaultTerm) {
 		return "Double Attack";
 	}
+	const std::string source_name = DisplayBattlerName(source);
 	return Utils::ReplacePlaceholders(
 		lcf::Data::terms.easyrpg_battle2k3_double_attack,
 		Utils::MakeArray('S'),
-		Utils::MakeSvArray(source.GetName())
+		Utils::MakeSvArray(source_name)
 	);
 }
 
 std::string GetSkillStartMessage2k3(const Game_Battler& source, const Game_Battler* target, const lcf::rpg::Skill& skill) {
-	std::string_view target_name = "???";
+	const std::string source_name = DisplayBattlerName(source);
+	std::string target_name = "???";
 	if (target && Algo::IsNormalOrSubskill(skill) && Algo::SkillTargetsOne(skill)) {
-		target_name = target->GetName();
+		target_name = DisplayBattlerName(*target);
 	}
 	if (skill.easyrpg_battle2k3_message == lcf::rpg::Skill::kDefaultMessage) {
 		if (lcf::Data::terms.easyrpg_battle2k3_skill == lcf::Data::terms.kDefaultTerm) {
@@ -530,17 +560,18 @@ std::string GetSkillStartMessage2k3(const Game_Battler& source, const Game_Battl
 		return Utils::ReplacePlaceholders(
 			lcf::Data::terms.easyrpg_battle2k3_skill,
 			Utils::MakeArray('S', 'O', 'U'),
-			Utils::MakeSvArray(source.GetName(), target_name, skill.name)
+			Utils::MakeSvArray(source_name, target_name, skill.name)
 		);
 	}
 	return Utils::ReplacePlaceholders(
 		skill.easyrpg_battle2k3_message,
 		Utils::MakeArray('S', 'O', 'U'),
-		Utils::MakeSvArray(source.GetName(), target_name, skill.name)
+		Utils::MakeSvArray(source_name, target_name, skill.name)
 	);
 }
 
 std::string GetItemStartMessage2k3(const Game_Battler& source, const lcf::rpg::Item& item) {
+	const std::string source_name = DisplayBattlerName(source);
 	if (item.easyrpg_using_message == lcf::rpg::Item::kDefaultMessage) {
 		if (lcf::Data::terms.easyrpg_battle2k3_item == lcf::Data::terms.kDefaultTerm) {
 			return ToString(item.name);
@@ -548,13 +579,13 @@ std::string GetItemStartMessage2k3(const Game_Battler& source, const lcf::rpg::I
 		return Utils::ReplacePlaceholders(
 			lcf::Data::terms.easyrpg_battle2k3_item,
 			Utils::MakeArray('S', 'O'),
-			Utils::MakeSvArray(source.GetName(), item.name)
+			Utils::MakeSvArray(source_name, item.name)
 		);
 	}
 	return Utils::ReplacePlaceholders(
 		item.easyrpg_using_message,
 		Utils::MakeArray('S', 'O'),
-		Utils::MakeSvArray(source.GetName(), item.name)
+		Utils::MakeSvArray(source_name, item.name)
 	);
 }
 
@@ -562,10 +593,11 @@ std::string GetObserveStartMessage2k3(const Game_Battler& source) {
 	if (lcf::Data::terms.easyrpg_battle2k3_observe == lcf::Data::terms.kDefaultTerm) {
 		return "Observe";
 	}
+	const std::string source_name = DisplayBattlerName(source);
 	return Utils::ReplacePlaceholders(
 		lcf::Data::terms.easyrpg_battle2k3_observe,
 		Utils::MakeArray('S'),
-		Utils::MakeSvArray(source.GetName())
+		Utils::MakeSvArray(source_name)
 	);
 }
 
@@ -573,10 +605,11 @@ std::string GetDefendStartMessage2k3(const Game_Battler& source) {
 	if (lcf::Data::terms.easyrpg_battle2k3_defend == lcf::Data::terms.kDefaultTerm) {
 		return "Defend";
 	}
+	const std::string source_name = DisplayBattlerName(source);
 	return Utils::ReplacePlaceholders(
 		lcf::Data::terms.easyrpg_battle2k3_defend,
 		Utils::MakeArray('S'),
-		Utils::MakeSvArray(source.GetName())
+		Utils::MakeSvArray(source_name)
 	);
 }
 
@@ -584,10 +617,11 @@ std::string GetChargeUpStartMessage2k3(const Game_Battler& source) {
 	if (lcf::Data::terms.easyrpg_battle2k3_charge == lcf::Data::terms.kDefaultTerm) {
 		return "Charge Up";
 	}
+	const std::string source_name = DisplayBattlerName(source);
 	return Utils::ReplacePlaceholders(
 		lcf::Data::terms.easyrpg_battle2k3_charge,
 		Utils::MakeArray('S'),
-		Utils::MakeSvArray(source.GetName())
+		Utils::MakeSvArray(source_name)
 	);
 }
 
@@ -595,10 +629,11 @@ std::string GetSelfDestructStartMessage2k3(const Game_Battler& source) {
 	if (lcf::Data::terms.easyrpg_battle2k3_selfdestruct == lcf::Data::terms.kDefaultTerm) {
 		return "Self-Destruct";
 	}
+	const std::string source_name = DisplayBattlerName(source);
 	return Utils::ReplacePlaceholders(
 		lcf::Data::terms.easyrpg_battle2k3_selfdestruct,
 		Utils::MakeArray('S'),
-		Utils::MakeSvArray(source.GetName())
+		Utils::MakeSvArray(source_name)
 	);
 }
 
@@ -606,10 +641,11 @@ std::string GetEscapeStartMessage2k3(const Game_Battler& source) {
 	if (lcf::Data::terms.easyrpg_battle2k3_escape == lcf::Data::terms.kDefaultTerm) {
 		return "Escape";
 	}
+	const std::string source_name = DisplayBattlerName(source);
 	return Utils::ReplacePlaceholders(
 		lcf::Data::terms.easyrpg_battle2k3_escape,
 		Utils::MakeArray('S'),
-		Utils::MakeSvArray(source.GetName())
+		Utils::MakeSvArray(source_name)
 	);
 }
 

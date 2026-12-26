@@ -25,6 +25,7 @@
 #include "bitmap.h"
 #include "font.h"
 #include "player.h"
+#include "retrom_text_hook.h"
 
 Window_SaveFile::Window_SaveFile(int ix, int iy, int iwidth, int iheight) :
 	Window_Base(ix, iy, iwidth, iheight) {
@@ -120,7 +121,7 @@ void Window_SaveFile::Refresh() {
 		out << lcf::Data::terms.file << std::setw(3) << std::setfill(' ') << override_index;
 		contents->TextDraw(4, 16+2, fc, out.str());
 	} else {
-		contents->TextDraw(4, 16 + 2, fc, data.hero_name);
+		contents->TextDraw(4, 16 + 2, fc, RetromTextHook::TranslateDisplayName(data.hero_name));
 	}
 
 	auto lvl_short = ToString(lcf::Data::terms.lvl_short);

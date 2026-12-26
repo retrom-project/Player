@@ -294,6 +294,8 @@ add_library(${PROJECT_NAME} OBJECT
 	src/rect.h
 	src/registry.h
 	src/registry_wine.cpp
+	src/retrom_text_hook.cpp
+	src/retrom_text_hook.h
 	src/rtp.cpp
 	src/rtp.h
 	src/rtp_table.cpp

@@ -19,6 +19,7 @@
 #include <sstream>
 #include "input.h"
 #include "player.h"
+#include "retrom_text_hook.h"
 #include "sprite.h"
 #include "sprite_enemy.h"
 #include "game_battler.h"
@@ -1105,7 +1106,7 @@ Scene_Battle_Rpg2k::BattleActionReturn Scene_Battle_Rpg2k::ProcessBattleActionBe
 	}
 
 	if (battle_action_substate == eShowMessage) {
-		battle_message_window->PushWithSubject(std::move(pending_message), action->GetSource()->GetName());
+		battle_message_window->PushWithSubject(std::move(pending_message), RetromTextHook::TranslateDisplayName(action->GetSource()->GetName()));
 		SetWait(20, 60);
 		pending_message.clear();
 		SetBattleActionSubState(ePost);

@@ -22,6 +22,7 @@
 #include "game_system.h"
 #include "input.h"
 #include "player.h"
+#include "retrom_text_hook.h"
 #include "output.h"
 
 Scene_Name::Scene_Name(Game_Actor& actor, int charset, bool use_default_name)
@@ -46,7 +47,7 @@ void Scene_Name::Start() {
 	face_window->Refresh();
 
 	name_window.reset(new Window_Name(Player::menu_offset_x + window_face_width + margin_x, Player::menu_offset_y + margin_y + 32, window_name_width, window_name_height));
-	name_window->Set(use_default_name ? ToString(actor.GetName()) : "");
+	name_window->Set(use_default_name ? RetromTextHook::TranslateDisplayName(actor.GetName()) : "");
 	name_window->Refresh();
 
 	const char* done = Window_Keyboard::DONE;
@@ -110,7 +111,7 @@ void Scene_Name::vUpdate() {
 
 		if (s == Window_Keyboard::DONE) {
 			if (name_window->Get().empty()) {
-				name_window->Set(ToString(actor.GetName()));
+				name_window->Set(RetromTextHook::TranslateDisplayName(actor.GetName()));
 				name_window->Refresh();
 			} else {
 				actor.SetName(name_window->Get());

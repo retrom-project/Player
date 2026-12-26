@@ -25,6 +25,7 @@
 #include "output.h"
 #include "utils.h"
 #include "player.h"
+#include "retrom_text_hook.h"
 #include "main_data.h"
 #include <cassert>
 #include <cctype>
@@ -156,7 +157,7 @@ std::optional<std::string> PendingMessage::DefaultCommandInserter(char ch, const
 			Output::Warning("Invalid Actor Id {} in message text", value);
 			return "";
 		} else {
-			return ToString(actor->GetName());
+			return RetromTextHook::TranslateDisplayName(actor->GetName());
 		}
 	} else if (ch == 'V' || ch == 'v') {
 		auto parse_ret = Game_Message::ParseVariable(*iter, end, escape_char, true);

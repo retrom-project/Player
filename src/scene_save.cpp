@@ -41,6 +41,7 @@
 #include <lcf/lsd/reader.h>
 #include "output.h"
 #include "player.h"
+#include "retrom_text_hook.h"
 #include "scene_save.h"
 #include "translation.h"
 #include "version.h"
@@ -119,7 +120,7 @@ bool Scene_Save::Save(std::ostream& os, int slot_id, bool prepare_save) {
 		title.face1_name = ToString(actor->GetFaceName());
 		title.hero_hp = actor->GetHp();
 		title.hero_level = actor->GetLevel();
-		title.hero_name = ToString(actor->GetName());
+		title.hero_name = RetromTextHook::TranslateDisplayName(actor->GetName());
 	}
 
 	Main_Data::game_system->SetSaveSlot(slot_id);
@@ -128,7 +129,7 @@ bool Scene_Save::Save(std::ostream& os, int slot_id, bool prepare_save) {
 
 	if (prepare_save) {
 		// When a translation is loaded always store in Unicode to prevent data loss
-		int codepage = Tr::HasActiveTranslation() ? 65001 : 0;
+		int codepage = (Tr::HasActiveTranslation() || RetromTextHook::IsActive()) ? 65001 : 0;
 
 		lcf::LSD_Reader::PrepareSave(save, PLAYER_SAVEGAME_VERSION, codepage);
 		Main_Data::game_system->IncSaveCount();

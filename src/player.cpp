@@ -66,6 +66,7 @@
 #include "main_data.h"
 #include "output.h"
 #include "player.h"
+#include "retrom_text_hook.h"
 #include <lcf/reader_lcf.h>
 #include <lcf/reader_util.h>
 #include "scene_battle.h"
@@ -440,6 +441,7 @@ void Player::Exit() {
 	if (ret) Output::TakeScreenshot(ret);
 #endif
 	Player::ResetGameObjects();
+	RetromTextHook::Reset();
 	Font::Dispose();
 	Graphics::Quit();
 	Output::Quit();
@@ -883,6 +885,13 @@ void Player::CreateGameObjects() {
 
 	game_config.PrintActivePatches();
 
+	if (RetromTextHook::Init()) {
+		RetromTextHook::RewriteDatabaseAndEvents();
+		if (auto translated_title = RetromTextHook::TranslateTitle(game_title)) {
+			UpdateTitle(*translated_title);
+		}
+	}
+
 	ResetGameObjects();
 
 	if (!game_constant_overrides.empty()) {
@@ -1141,6 +1150,10 @@ void Player::LoadDatabase() {
 
 void Player::LoadFonts() {
 	Font::ResetDefault();
+
+	if (RetromTextHook::FontPriority()) {
+		return;
+	}
 
 #ifdef HAVE_FREETYPE
 	// Look for bundled fonts
@@ -1627,6 +1640,9 @@ Alex, EV0001 and the EasyRPG authors wish you a lot of fun!)" << std::endl;
 }
 
 bool Player::IsCP932() {
+	if (RetromTextHook::FontPriority()) {
+		return false;
+	}
 	if (Tr::HasActiveTranslation() && !Tr::GetCurrentLanguageCode().empty()) {
 		return Tr::GetCurrentLanguageCode() == "ja_JP";
 	}
@@ -1635,6 +1651,9 @@ bool Player::IsCP932() {
 }
 
 bool Player::IsCP949() {
+	if (RetromTextHook::FontPriority()) {
+		return false;
+	}
 	if (Tr::HasActiveTranslation() && !Tr::GetCurrentLanguageCode().empty()) {
 		return Tr::GetCurrentLanguageCode() == "ko_KR";
 	}
@@ -1643,6 +1662,9 @@ bool Player::IsCP949() {
 }
 
 bool Player::IsBig5() {
+	if (RetromTextHook::FontPriority()) {
+		return false;
+	}
 	if (Tr::HasActiveTranslation() && !Tr::GetCurrentLanguageCode().empty()) {
 		return Tr::GetCurrentLanguageCode() == "zh_TW";
 	}
@@ -1651,6 +1673,9 @@ bool Player::IsBig5() {
 }
 
 bool Player::IsCP936() {
+	if (RetromTextHook::FontPriority()) {
+		return true;
+	}
 	if (Tr::HasActiveTranslation() && !Tr::GetCurrentLanguageCode().empty()) {
 		return Tr::GetCurrentLanguageCode() == "zh_CN";
 	}
@@ -1663,6 +1688,9 @@ bool Player::IsCJK() {
 }
 
 bool Player::IsCP1251() {
+	if (RetromTextHook::FontPriority()) {
+		return false;
+	}
 	if (Tr::HasActiveTranslation() && !Tr::GetCurrentLanguageCode().empty()) {
 		return Tr::GetCurrentLanguageCode() == "ru_RU";
 	}

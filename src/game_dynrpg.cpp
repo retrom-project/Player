@@ -24,6 +24,7 @@
 #include "main_data.h"
 #include "output.h"
 #include "player.h"
+#include "retrom_text_hook.h"
 
 #include <cstring>
 #include <fstream>
@@ -133,7 +134,7 @@ static std::string ParseToken(std::string token, std::string_view function_name)
 					}
 
 					// N (Actor Name) is last
-					return ToString(Main_Data::game_actors->GetActor(number)->GetName());
+					return RetromTextHook::TranslateDisplayName(Main_Data::game_actors->GetActor(number)->GetName());
 				} else if (*it == 'T' && Player::IsPatchManiac()) {
 					// T (String Var) is last
 					return ToString(Main_Data::game_strings->Get(number));
