@@ -94,7 +94,7 @@ lcf::rpg::EventCommand MakeCmd(
 	cmd.code = static_cast<int32_t>(code);
 	cmd.indent = indent;
 	cmd.string = lcf::DBString(text);
-	cmd.parameters = std::move(params);
+	cmd.parameters = lcf::DBArray<int32_t>(params.begin(), params.end());
 	return cmd;
 }
 

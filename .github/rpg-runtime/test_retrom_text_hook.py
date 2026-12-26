@@ -68,6 +68,21 @@ private:
 #include <cstdint>
 #include <vector>
 #include <lcf/dbstring.h>
+namespace lcf {
+template <typename T>
+class DBArray {
+public:
+	DBArray() = default;
+	template <typename Iter>
+	DBArray(Iter first, Iter last) : data_(first, last) {}
+	bool empty() const { return data_.empty(); }
+	size_t size() const { return data_.size(); }
+	T& operator[](size_t i) { return data_[i]; }
+	const T& operator[](size_t i) const { return data_[i]; }
+private:
+	std::vector<T> data_;
+};
+}
 namespace lcf::rpg {
 class EventCommand {
 public:
@@ -85,7 +100,7 @@ public:
 	int32_t code = 0;
 	int32_t indent = 0;
 	DBString string;
-	std::vector<int32_t> parameters;
+	lcf::DBArray<int32_t> parameters;
 };
 }
 """,
