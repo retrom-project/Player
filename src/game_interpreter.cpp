@@ -48,6 +48,7 @@
 #include "game_interpreter_control_variables.h"
 #include "game_windows.h"
 #include "json_helper.h"
+#include "retrom_text_hook.h"
 #include "lcf/rpg/savepicture.h"
 #include "maniac_patch.h"
 #include "memory_management.h"
@@ -3651,6 +3652,9 @@ bool Game_Interpreter::CommandConditionalBranch(lcf::rpg::EventCommand const& co
 		case 1:
 			// Name
 			result = (actor->GetName() == com.string);
+			if (!result && RetromTextHook::IsActive()) {
+				result = (RetromTextHook::TranslateDisplayName(actor->GetName()) == std::string_view(com.string));
+			}
 			break;
 		case 2:
 			// Higher or equal level

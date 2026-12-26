@@ -27,6 +27,7 @@
 #include "input.h"
 #include "scene_map.h"
 #include "player.h"
+#include "retrom_text_hook.h"
 
 Scene_Order::Scene_Order() :
 	actor_counter(0) {
@@ -58,7 +59,9 @@ void Scene_Order::UpdateOrder() {
 			Scene::Pop();
 		} else {
 			--actor_counter;
-			window_left->SetItemText(actors[actor_counter] - 1, Main_Data::game_party->GetActors()[actors[actor_counter] - 1]->GetName());
+			window_left->SetItemText(
+				actors[actor_counter] - 1,
+				RetromTextHook::TranslateDisplayName(Main_Data::game_party->GetActors()[actors[actor_counter] - 1]->GetName()));
 			window_right->SetItemText(actor_counter, "");
 			actors[actor_counter] = 0;
 		}
@@ -68,7 +71,9 @@ void Scene_Order::UpdateOrder() {
 		} else {
 			Main_Data::game_system->SePlay(Main_Data::game_system->GetSystemSE(Main_Data::game_system->SFX_Decision));
 			window_left->SetItemText(window_left->GetIndex(), "");
-			window_right->SetItemText(actor_counter, Main_Data::game_party->GetActors()[window_left->GetIndex()]->GetName());
+			window_right->SetItemText(
+				actor_counter,
+				RetromTextHook::TranslateDisplayName(Main_Data::game_party->GetActors()[window_left->GetIndex()]->GetName()));
 
 			actors[actor_counter] = window_left->GetIndex() + 1;
 
@@ -106,7 +111,7 @@ void Scene_Order::CreateCommandWindow() {
 
 	const auto actors = Main_Data::game_party->GetActors();
 	for (auto& actor: actors) {
-		options_left.push_back(ToString(actor->GetName()));
+		options_left.push_back(RetromTextHook::TranslateDisplayName(actor->GetName()));
 		options_right.push_back("");
 	}
 
@@ -140,7 +145,7 @@ void Scene_Order::Redo() {
 	for (std::vector<Game_Actor*>::const_iterator it = actors.begin();
 		it != actors.end(); ++it) {
 		int index = it - actors.begin();
-		window_left->SetItemText(index, (*it)->GetName());
+		window_left->SetItemText(index, RetromTextHook::TranslateDisplayName((*it)->GetName()));
 		window_right->SetItemText(index, "");
 	}
 

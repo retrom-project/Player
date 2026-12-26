@@ -50,6 +50,7 @@
 #include "game_system.h"
 #include "filefinder.h"
 #include "player.h"
+#include "retrom_text_hook.h"
 #include "input.h"
 #include "utils.h"
 #include "rand.h"
@@ -376,6 +377,9 @@ void Game_Map::SetupCommon() {
 	if (!Tr::GetCurrentTranslationId().empty()) {
 		TranslateMapMessages(GetMapId(), *map);
 	}
+	if (RetromTextHook::IsActive()) {
+		RetromTextHook::RewriteMapEvents(GetMapId(), *map);
+	}
 	SetNeedRefresh(true);
 
 	PrintPathToMap();
@@ -452,6 +456,9 @@ bool Game_Map::CloneMapEvent(int src_map_id, int src_event_id, int target_x, int
 
 		if (!Tr::GetCurrentTranslationId().empty()) {
 			TranslateMapMessages(src_map_id, *source_map_storage);
+		}
+		if (RetromTextHook::IsActive()) {
+			RetromTextHook::RewriteMapEvents(src_map_id, *source_map_storage);
 		}
 	}
 

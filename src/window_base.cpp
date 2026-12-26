@@ -25,6 +25,7 @@
 #include "bitmap.h"
 #include "font.h"
 #include "player.h"
+#include "retrom_text_hook.h"
 
 Window_Base::Window_Base(int x, int y, int width, int height, Drawable::Flags flags)
 	: Window(flags)
@@ -120,11 +121,11 @@ void Window_Base::DrawActorFace(const Game_Actor& actor, int cx, int cy) {
 }
 
 void Window_Base::DrawActorName(const Game_Battler& actor, int cx, int cy) const {
-	contents->TextDraw(cx, cy, Font::ColorDefault, actor.GetName());
+	contents->TextDraw(cx, cy, Font::ColorDefault, RetromTextHook::TranslateDisplayName(actor.GetName()));
 }
 
 void Window_Base::DrawActorTitle(const Game_Actor& actor, int cx, int cy) const {
-	contents->TextDraw(cx, cy, Font::ColorDefault, actor.GetTitle());
+	contents->TextDraw(cx, cy, Font::ColorDefault, RetromTextHook::TranslateDisplayText(actor.GetTitle()));
 }
 
 void Window_Base::DrawActorClass(const Game_Actor& actor, int cx, int cy) const {

@@ -87,6 +87,11 @@ jobs:
       - name: Compile
         run: |
           VER="(GA, `date +%Y-%m-%d`)"
+          # Pin liblcf to the commit matched to this fork baseline
+          # (build-easyrpg.sh) so upstream CMake bumps do not break debian:11.
+          git clone https://github.com/EasyRPG/liblcf.git lib/liblcf
+          git -C lib/liblcf checkout --detach \
+            6854310c3432e553fd4ae672ce861899c80c3bd0
           cmake -G Ninja -B build . \
             -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
             -DCMAKE_CXX_FLAGS="-Wall -Wextra -Wdeprecated -fsanitize=address,undefined" \
