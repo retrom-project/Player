@@ -1119,7 +1119,8 @@ std::optional<std::string> Table::TranslateControlCodeSegmented(
 std::optional<std::string> Table::TranslateSegment(
 	std::string_view text,
 	bool prefer_speaker,
-	int depth) const
+	int depth,
+	bool allow_control_segment) const
 {
 	if (!active || text.empty() || IsAlreadyTranslated(text)) {
 		return std::nullopt;
@@ -1179,15 +1180,20 @@ std::optional<std::string> Table::TranslateSegment(
 	}
 
 	// 4. Control-code segmented fallback
-	if (auto code_hit = TranslateControlCodeSegmented(split.core, prefer_speaker, depth)) {
-		return std::string(split.leading) + *code_hit + std::string(split.trailing);
+	if (allow_control_segment) {
+		if (auto code_hit = TranslateControlCodeSegmented(split.core, prefer_speaker, depth)) {
+			return std::string(split.leading) + *code_hit + std::string(split.trailing);
+		}
 	}
 
 	return std::nullopt;
 }
 
 std::optional<std::string> Table::TranslateSingleBlock(std::string_view text, bool prefer_speaker) const {
-	return TranslateSegment(text, prefer_speaker, 0);
+	const bool has_newline =
+		text.find('\n') != std::string_view::npos ||
+		text.find('\r') != std::string_view::npos;
+	return TranslateSegment(text, prefer_speaker, 0, !has_newline);
 }
 
 std::optional<std::string> Table::TranslateMultiline(std::string_view text, bool prefer_speaker) const {
@@ -1219,13 +1225,13 @@ std::optional<std::string> Table::TranslateMultiline(std::string_view text, bool
 			}
 			body.append(lines[i]);
 		}
-		if (auto body_hit = TranslateSingleBlock(body, false)) {
-			const auto head_hit = TranslateSingleBlock(lines[0], true);
+		if (auto body_hit = TranslateSegment(body, false, 0, false)) {
+			const auto head_hit = TranslateSegment(lines[0], true, 0, true);
 			return (head_hit ? *head_hit : lines[0]) + "\n" + *body_hit;
 		}
 	}
 
-	// Per-line fallback
+	// Per-line fallback (each single line gets full exact + control-code lookup)
 	bool any_changed = false;
 	std::string joined;
 	joined.reserve(normalized.size());
@@ -1235,7 +1241,7 @@ std::optional<std::string> Table::TranslateMultiline(std::string_view text, bool
 		}
 		const std::string& line = lines[i];
 		if (!line.empty() && !IsAlreadyTranslated(line)) {
-			if (auto hit = TranslateSingleBlock(line, prefer_speaker)) {
+			if (auto hit = TranslateSegment(line, prefer_speaker, 0, true)) {
 				joined.append(*hit);
 				any_changed = true;
 				continue;
@@ -1250,24 +1256,40 @@ std::optional<std::string> Table::TranslateMultiline(std::string_view text, bool
 	return std::nullopt;
 }
 
-std::optional<std::string> Table::TranslateText(std::string_view text) const {
+std::optional<std::string> Table::TranslateTextInternal(std::string_view text, bool prefer_speaker) const {
 	if (!active || text.empty() || IsAlreadyTranslated(text)) {
 		return std::nullopt;
 	}
-	if (auto hit = TranslateSingleBlock(text, false)) {
+	const bool has_newline =
+		text.find('\n') != std::string_view::npos ||
+		text.find('\r') != std::string_view::npos;
+	if (!has_newline) {
+		return TranslateSegment(text, prefer_speaker, 0, true);
+	}
+	// Multi-line inputs: try exact/trimmed/speaker-prefix first without cross-line
+	// control-code splitting, then TranslateMultiline so per-line entries containing
+	// inline escapes match whole before falling back to cross-line control segmentation.
+	if (auto hit = TranslateSegment(text, prefer_speaker, 0, false)) {
 		return hit;
 	}
-	return TranslateMultiline(text, false);
+	if (auto multi = TranslateMultiline(text, prefer_speaker)) {
+		return multi;
+	}
+	const auto split = SplitWhitespace(text);
+	if (!split.core.empty() && !IsAlreadyTranslated(split.core)) {
+		if (auto code_hit = TranslateControlCodeSegmented(split.core, prefer_speaker, 0)) {
+			return std::string(split.leading) + *code_hit + std::string(split.trailing);
+		}
+	}
+	return std::nullopt;
+}
+
+std::optional<std::string> Table::TranslateText(std::string_view text) const {
+	return TranslateTextInternal(text, false);
 }
 
 std::optional<std::string> Table::TranslateSpeakerOrText(std::string_view text) const {
-	if (!active || text.empty() || IsAlreadyTranslated(text)) {
-		return std::nullopt;
-	}
-	if (auto hit = TranslateSingleBlock(text, true)) {
-		return hit;
-	}
-	return TranslateMultiline(text, true);
+	return TranslateTextInternal(text, true);
 }
 
 std::optional<std::string> Table::TranslateWithScope(

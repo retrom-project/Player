@@ -113,9 +113,14 @@ public:
 private:
 	std::optional<std::string> LookupExactMaps(std::string_view text, bool prefer_speaker) const;
 	std::optional<std::string> LookupDirect(std::string_view text, bool prefer_speaker) const;
-	std::optional<std::string> TranslateSegment(std::string_view text, bool prefer_speaker, int depth) const;
+	std::optional<std::string> TranslateSegment(
+		std::string_view text,
+		bool prefer_speaker,
+		int depth,
+		bool allow_control_segment = true) const;
 	std::optional<std::string> TranslateControlCodeSegmented(std::string_view text, bool prefer_speaker, int depth) const;
 	std::optional<std::string> TranslateMultiline(std::string_view text, bool prefer_speaker) const;
+	std::optional<std::string> TranslateTextInternal(std::string_view text, bool prefer_speaker) const;
 	void IndexScopedById(const std::unordered_map<std::string, std::string>& raw_by_id);
 	void RecordTranslatedValue(std::string_view value);
 

@@ -318,6 +318,73 @@ TEST_CASE("LookupNormalizationSpeakersControlCodesAndRareCJK") {
 	REQUIRE_EQ(table.TranslateDisplayName("亚历克斯"), "亚历克斯");
 }
 
+TEST_CASE("MultilineWithExactInlineEscapeLineAndCrossLineOuterWrap") {
+	using Code = lcf::rpg::EventCommand::Code;
+	RetromTextHook::Table table;
+
+	auto bytes = BuildRthk(
+		{{"アレックス", "亚历克斯"}},
+		{},
+		{
+			{"今日は昇格試験の日だってのに", "今天明明是晋升考试的日子"},
+			{"遅れたら、失格になるぞ！", "迟到的话可是会被淘汰的！"},
+			{"もう先に行こうぜ、\\C[1]\\N[2]\\C[0]！", "我们先走吧，\\C[1]\\N[2]\\C[0]！"},
+			{"外枠付き1\n外枠付き2", "外框翻译1\n外框翻译2"},
+			{"はい", "是"},
+			{"\\C[1]いいえ\\C[0]", "\\C[1]否\\C[0]"}
+		}
+	);
+	REQUIRE(table.LoadFromBytes(bytes.data(), bytes.size()));
+
+	// Multi-line message where line 3 has an exact inline-escape entry in by_text:
+	// per-line lookup MUST run before cross-line control-code segmentation.
+	auto multi_inline = table.TranslateText(
+		"今日は昇格試験の日だってのに\n遅れたら、失格になるぞ！\nもう先に行こうぜ、¥C[1]¥N[2]¥C[0]！");
+	REQUIRE(multi_inline.has_value());
+	REQUIRE_EQ(
+		*multi_inline,
+		"今天明明是晋升考试的日子\n迟到的话可是会被淘汰的！\n我们先走吧，\\C[1]\\N[2]\\C[0]！"
+	);
+
+	// Same with leading speaker line + inline-escape line
+	auto multi_speaker_inline = table.TranslateText(
+		"【アレックス】\n遅れたら、失格になるぞ！\nもう先に行こうぜ、¥C[1]¥N[2]¥C[0]！");
+	REQUIRE(multi_speaker_inline.has_value());
+	REQUIRE_EQ(
+		*multi_speaker_inline,
+		"【亚历克斯】\n迟到的话可是会被淘汰的！\n我们先走吧，\\C[1]\\N[2]\\C[0]！"
+	);
+
+	// Cross-line fallback still works when a multi-line entry is wrapped in outer control codes
+	auto cross_line_wrapped = table.TranslateText("¥C[2]外枠付き1\n外枠付き2¥C[0]");
+	REQUIRE(cross_line_wrapped.has_value());
+	REQUIRE_EQ(*cross_line_wrapped, "¥C[2]外框翻译1\n外框翻译2¥C[0]");
+
+	// ShowMessage & ShowChoice event rewrite end-to-end with inline escapes
+	lcf::rpg::Map map;
+	lcf::rpg::Event ev;
+	ev.ID = 1;
+	lcf::rpg::EventPage page;
+	page.event_commands.push_back(MakeCmd(Code::ShowMessage, 0, "今日は昇格試験の日だってのに"));
+	page.event_commands.push_back(MakeCmd(Code::ShowMessage_2, 0, "遅れたら、失格になるぞ！"));
+	page.event_commands.push_back(MakeCmd(Code::ShowMessage_2, 0, "もう先に行こうぜ、¥C[1]¥N[2]¥C[0]！"));
+	page.event_commands.push_back(MakeCmd(Code::ShowChoice, 0, "はい/¥C[1]いいえ¥C[0]", {0}));
+	page.event_commands.push_back(MakeCmd(Code::ShowChoiceOption, 0, "はい", {0}));
+	page.event_commands.push_back(MakeCmd(Code::ShowChoiceOption, 0, "¥C[1]いいえ¥C[0]", {1}));
+	page.event_commands.push_back(MakeCmd(Code::ShowChoiceEnd, 0, ""));
+	ev.pages.push_back(std::move(page));
+	map.events.push_back(std::move(ev));
+
+	table.RewriteMapEvents(1, map, "¥");
+	const auto& cmds = map.events[0].pages[0].event_commands;
+	REQUIRE_EQ(std::string(std::string_view(cmds[0].string)), "今天明明是晋升考试的日子");
+	REQUIRE_EQ(std::string(std::string_view(cmds[1].string)), "迟到的话可是会被淘汰的！");
+	REQUIRE_EQ(std::string(std::string_view(cmds[2].string)), "我们先走吧，¥C[1]¥N[2]¥C[0]！");
+	REQUIRE_EQ(std::string(std::string_view(cmds[3].string)), "是/¥C[1]否¥C[0]");
+	REQUIRE_EQ(std::string(std::string_view(cmds[4].string)), "是");
+	REQUIRE_EQ(std::string(std::string_view(cmds[5].string)), "¥C[1]否¥C[0]");
+}
+
 TEST_CASE("RewriteShowMessagePaginationAndShowChoiceFallback") {
 	using Code = lcf::rpg::EventCommand::Code;
 	RetromTextHook::Table table;
