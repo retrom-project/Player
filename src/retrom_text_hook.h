@@ -37,6 +37,7 @@ namespace rpg {
 namespace RetromTextHook {
 
 constexpr std::string_view kDefaultPath = "/retrom-text-hook.rthk";
+constexpr std::string_view kFallbackFontPath = "/retrom-font.ttf";
 constexpr size_t kMaxFileBytes = 64u * 1024u * 1024u;
 constexpr uint32_t kFormatVersion = 1u;
 constexpr uint32_t kFlagFontPriority = 1u << 0;

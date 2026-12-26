@@ -1152,6 +1152,18 @@ void Player::LoadFonts() {
 	Font::ResetDefault();
 
 	if (RetromTextHook::FontPriority()) {
+#ifdef HAVE_FREETYPE
+		auto fallback_is = FileFinder::Root().OpenInputStream(std::string(RetromTextHook::kFallbackFontPath));
+		if (fallback_is) {
+			auto ft = Font::CreateFtFont(std::move(fallback_is), 12, false, false);
+			if (ft) {
+				Font::SetBitmapFallbackFont(std::move(ft));
+				Output::Debug("RetromTextHook: loaded FreeType fallback font '{}'", RetromTextHook::kFallbackFontPath);
+			} else {
+				Output::Warning("RetromTextHook: failed to load FreeType fallback font '{}'", RetromTextHook::kFallbackFontPath);
+			}
+		}
+#endif
 		return;
 	}
 

@@ -233,6 +233,7 @@ class Font {
 	static FontRef DefaultBitmapFont();
 	static FontRef DefaultBitmapFont(bool use_mincho);
 	static void SetDefault(FontRef new_default, bool use_mincho);
+	static void SetBitmapFallbackFont(FontRef fallback);
 	static void ResetDefault();
 	static void Dispose();
 
@@ -250,6 +251,7 @@ class Font {
 	virtual Rect vGetSize(char32_t glyph) const = 0;
 	virtual GlyphRet vRender(char32_t glyph) const = 0;
 	virtual GlyphRet vRenderShaped(char32_t glyph) const { return vRender(glyph); };
+	virtual bool vHasGlyph(char32_t) const { return true; }
 	virtual bool vCanShape() const { return false; }
 	virtual std::vector<ShapeRet> vShape(std::u32string_view) const { return {}; }
 	virtual void vApplyStyle(const Style& style) { (void)style; };

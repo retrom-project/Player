@@ -178,6 +178,7 @@ namespace {
 		Rect vGetSize(char32_t glyph) const override;
 		GlyphRet vRender(char32_t glyph) const override;
 		GlyphRet vRenderShaped(char32_t glyph) const override;
+		bool vHasGlyph(char32_t glyph) const override;
 		bool vCanShape() const override;
 #ifdef HAVE_HARFBUZZ
 		std::vector<ShapeRet> vShape(std::u32string_view txt) const override;
@@ -281,17 +282,25 @@ BitmapFont::BitmapFont(std::string_view name, function_type func)
 
 Rect BitmapFont::vGetSize(char32_t glyph) const {
 	auto bm_glyph = func(glyph);
+	if (bm_glyph == &BITMAPFONT_REPLACEMENT_GLYPH && fallback_font && fallback_font->vHasGlyph(glyph)) {
+		return fallback_font->vGetSize(glyph);
+	}
 	size_t units = bm_glyph->is_full ? 2 : 1;
 	return {0, 0, static_cast<int>(units * HALF_WIDTH), HEIGHT};
 }
 
 Font::GlyphRet BitmapFont::vRender(char32_t glyph) const {
-	std::vector<Font::GlyphRet> glyphs;
+	auto bm_glyph = func(glyph);
+	if (bm_glyph == &BITMAPFONT_REPLACEMENT_GLYPH && fallback_font && fallback_font->vHasGlyph(glyph)) {
+		auto ret = fallback_font->vRender(glyph);
+		if (ret.bitmap) {
+			return ret;
+		}
+	}
 
 	if (EP_UNLIKELY(!glyph_bm)) {
 		glyph_bm = Bitmap::Create(nullptr, FULL_WIDTH, HEIGHT, 0, DynamicFormat(8, 8, 0, 8, 0, 8, 0, 8, 0, PF::Alpha));
 	}
-	auto bm_glyph = func(glyph);
 	auto width = bm_glyph->is_full ? FULL_WIDTH : HALF_WIDTH;
 
 	glyph_bm->Clear();
@@ -439,6 +448,10 @@ FTFont::~FTFont() {
 
 bool FTFont::IsOk() const {
 	return face;
+}
+
+bool FTFont::vHasGlyph(char32_t glyph) const {
+	return face != nullptr && FT_Get_Char_Index(face, glyph) != 0;
 }
 
 Rect FTFont::vGetSize(char32_t glyph) const {
@@ -794,6 +807,11 @@ void Font::SetDefault(FontRef new_default, bool use_mincho) {
 	}
 }
 
+void Font::SetBitmapFallbackFont(FontRef fallback) {
+	gothic->SetFallbackFont(fallback);
+	mincho->SetFallbackFont(std::move(fallback));
+}
+
 FontRef Font::CreateFtFont(Filesystem_Stream::InputStream is, int size, bool bold, bool italic) {
 #ifdef HAVE_FREETYPE
 	if (!is) {
@@ -827,6 +845,7 @@ FontRef Font::CreateFtFont(Filesystem_Stream::InputStream is, int size, bool bol
 void Font::ResetDefault() {
 	SetDefault(nullptr, true);
 	SetDefault(nullptr, false);
+	SetBitmapFallbackFont(nullptr);
 
 #ifdef HAVE_FREETYPE
 	auto& cfg = Player::player_config;
@@ -848,6 +867,7 @@ void Font::ResetDefault() {
 void Font::Dispose() {
 	SetDefault(nullptr, true);
 	SetDefault(nullptr, false);
+	SetBitmapFallbackFont(nullptr);
 
 #ifdef HAVE_FREETYPE
 	if (library) {

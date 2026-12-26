@@ -280,17 +280,50 @@ class RetromTextHookTests(unittest.TestCase):
         self.assertLess(rewrite, reset_objs)
         self.assertLess(reset_objs, load_fonts)
 
-        # LoadFonts keeps built-in WQY when FontPriority() is true
+        # LoadFonts keeps built-in WQY when FontPriority() is true and attaches optional FreeType fallback
         load_fonts_fn = source.split("void Player::LoadFonts() {", 1)[1].split("\n}\n", 1)[0]
         reset_default = load_fonts_fn.index("Font::ResetDefault();")
         font_prio_guard = load_fonts_fn.index("if (RetromTextHook::FontPriority())", reset_default)
+        fallback_open = load_fonts_fn.index("RetromTextHook::kFallbackFontPath", font_prio_guard)
+        set_bitmap_fb = load_fonts_fn.index("Font::SetBitmapFallbackFont", fallback_open)
+        bundled_open = load_fonts_fn.index('FileFinder::OpenFont("Font")', set_bitmap_fb)
         self.assertLess(reset_default, font_prio_guard)
+        self.assertLess(font_prio_guard, fallback_open)
+        self.assertLess(fallback_open, set_bitmap_fb)
+        self.assertLess(set_bitmap_fb, bundled_open)
 
         # IsCP932 returns false and IsCP936 returns true when FontPriority() is active
         is_cp932 = source.split("bool Player::IsCP932() {", 1)[1].split("\n}\n", 1)[0]
         is_cp936 = source.split("bool Player::IsCP936() {", 1)[1].split("\n}\n", 1)[0]
         self.assertIn("if (RetromTextHook::FontPriority()) {\n\t\treturn false;", is_cp932)
         self.assertIn("if (RetromTextHook::FontPriority()) {\n\t\treturn true;", is_cp936)
+
+    def test_bitmap_font_freetype_fallback_hooks_and_lifecycle(self) -> None:
+        font_h = (ROOT / "src/font.h").read_text(encoding="utf-8")
+        font_cpp = (ROOT / "src/font.cpp").read_text(encoding="utf-8")
+        hook_h = (ROOT / "src/retrom_text_hook.h").read_text(encoding="utf-8")
+
+        self.assertIn('kFallbackFontPath = "/retrom-font.ttf"', hook_h)
+        self.assertIn("static void SetBitmapFallbackFont(FontRef fallback);", font_h)
+        self.assertIn("virtual bool vHasGlyph(char32_t) const", font_h)
+
+        v_get_size = font_cpp.split("Rect BitmapFont::vGetSize(char32_t glyph) const {", 1)[1].split("\n}\n", 1)[0]
+        v_render = font_cpp.split("Font::GlyphRet BitmapFont::vRender(char32_t glyph) const {", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn("bm_glyph == &BITMAPFONT_REPLACEMENT_GLYPH && fallback_font && fallback_font->vHasGlyph(glyph)", v_get_size)
+        self.assertIn("bm_glyph == &BITMAPFONT_REPLACEMENT_GLYPH && fallback_font && fallback_font->vHasGlyph(glyph)", v_render)
+
+        ft_has_glyph = font_cpp.split("bool FTFont::vHasGlyph(char32_t glyph) const {", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn("FT_Get_Char_Index(face, glyph) != 0", ft_has_glyph)
+
+        set_fb = font_cpp.split("void Font::SetBitmapFallbackFont(FontRef fallback) {", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn("gothic->SetFallbackFont(", set_fb)
+        self.assertIn("mincho->SetFallbackFont(", set_fb)
+
+        reset_def = font_cpp.split("void Font::ResetDefault() {", 1)[1].split("\n}\n", 1)[0]
+        dispose = font_cpp.split("void Font::Dispose() {", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn("SetBitmapFallbackFont(nullptr);", reset_def)
+        self.assertIn("SetBitmapFallbackFont(nullptr);", dispose)
+        self.assertLess(dispose.index("SetBitmapFallbackFont(nullptr);"), dispose.index("FT_Done_Library(library);"))
 
     def test_map_save_and_old_lsd_display_hooks_present(self) -> None:
         game_map = (ROOT / "src/game_map.cpp").read_text(encoding="utf-8")
